@@ -23,6 +23,7 @@ import { gateMiddleware, initializeRuntime, shutdown, startHeartbeat } from '@li
 import { setDB } from '@licensing/store';
 import * as Sentry from '@sentry/node';
 import { isCorsOriginAllowed } from '@utils/corsOrigin';
+import { buildErrorWebhookPayload } from '@utils/errorWebhook';
 import { ServerUP } from '@utils/server-up';
 import axios from 'axios';
 import compression from 'compression';
@@ -104,23 +105,10 @@ async function bootstrap() {
           const tzoffset = new Date().getTimezoneOffset() * 60000; //offset in milliseconds
           const localISOTime = new Date(Date.now() - tzoffset).toISOString();
           const now = localISOTime;
-          const globalApiKey = configService.get<Auth>('AUTHENTICATION').API_KEY.KEY;
           const serverUrl = configService.get<HttpServer>('SERVER').URL;
 
-          const errorData = {
-            event: 'error',
-            data: {
-              error: err['error'] || 'Internal Server Error',
-              message: err['message'] || 'Internal Server Error',
-              status: err['status'] || 500,
-              response: {
-                message: err['message'] || 'Internal Server Error',
-              },
-            },
-            date_time: now,
-            api_key: globalApiKey,
-            server_url: serverUrl,
-          };
+          // No API key in this payload: it goes to an outside URL and to the log.
+          const errorData = buildErrorWebhookPayload(err, serverUrl, now);
 
           logger.error(errorData);
 
